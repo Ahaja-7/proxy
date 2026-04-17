@@ -1,0 +1,43 @@
+services:
+  db_server:
+    build:
+      context: ./db_server
+    container_name: db_server
+    environment:
+      DB_PORT: 3306
+      DB_USER: app_user
+      DB_PASSWORD: ${DB_PASSWORD:-0269}
+      DB_NAME: dk_db
+    volumes:
+      - db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -P3306 -u$${DB_USER} -p$${DB_PASSWORD} --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  was_server:
+    build:
+      context: ./was_server
+    container_name: was_server
+    environment:
+      DB_HOST: db_server
+      DB_PORT: 3306
+      DB_USER: app_user
+      DB_PASSWORD: ${DB_PASSWORD:-0269}
+      DB_NAME: dk_db
+    depends_on:
+      db_server:
+        condition: service_healthy
+
+  proxy_server:
+    build:
+      context: ./proxy_server
+    container_name: proxy_server
+    depends_on:
+      - was_server
+    ports:
+      - "8080:80"
+
+volumes:
+  db_data:
